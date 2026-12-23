@@ -1,0 +1,6 @@
+{
+  "name": "SCMS - SMK IT Lampung Qur'anic Bilingual School",
+  "description": "Student Character Management System — Sistem Informasi Reward & Punishment Santri SMK IT Lampung Qur'anic Bilingual School. Building Noble Character, Discipline, Achievement, and Qur'anic Generation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

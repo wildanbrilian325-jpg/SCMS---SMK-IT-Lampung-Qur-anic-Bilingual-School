@@ -1,0 +1,717 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Core Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStr(v, maxLen) {
+      return v is string && v.size() <= maxLen;
+    }
+
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptNum(data, key) {
+      return !(key in data) || (data[key] is number);
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    function isBootstrapSuperAdmin() {
+      return isVerified() && request.auth.token.email == 'wildanbrilian325@gmail.com';
+    }
+
+    function userDocPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function hasUserDoc() {
+      return isVerified() && exists(userDocPath());
+    }
+
+    function userRole() {
+      return hasUserDoc() ? get(userDocPath()).data.role : '';
+    }
+
+    function userActive() {
+      return hasUserDoc() && get(userDocPath()).data.active == true;
+    }
+
+    function isSuperAdmin() {
+      return isBootstrapSuperAdmin() || (userActive() && userRole() == 'SUPERADMIN');
+    }
+
+    function isPimpinan() {
+      return userActive() && userRole() == 'PIMPINAN';
+    }
+
+    function isAdminKesiswaan() {
+      return userActive() && userRole() == 'ADMIN_KESISWAAN';
+    }
+
+    function isAdminOrPimpinan() {
+      return isSuperAdmin() || isAdminKesiswaan() || isPimpinan();
+    }
+
+    function isVerifier() {
+      return isSuperAdmin() || isAdminKesiswaan() || isPimpinan();
+    }
+
+    function isBK() {
+      return isSuperAdmin() || (userActive() && userRole() == 'BK');
+    }
+
+    function isMusyrif() {
+      return userActive() && userRole() == 'MUSYRIF';
+    }
+
+    function isUstadz() {
+      return userActive() && userRole() == 'USTADZ';
+    }
+
+    function isWaliKelas() {
+      return userActive() && userRole() == 'WALI_KELAS';
+    }
+
+    function isStaff() {
+      return isSuperAdmin() || isPimpinan() || isAdminKesiswaan() || isMusyrif() || isUstadz() || isWaliKelas() || (userActive() && userRole() == 'BK');
+    }
+
+    function isRewardReporter() {
+      return isStaff();
+    }
+
+    function isViolationReporter() {
+      return isSuperAdmin() || isPimpinan() || isAdminKesiswaan() || isMusyrif() || isUstadz() || isWaliKelas() || (userActive() && userRole() == 'BK');
+    }
+
+    function isOwnerUid(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'username', 'displayName', 'role', 'phone',
+          'assignedClass', 'assignedDorm', 'linkedSantriIds', 'photoUrl',
+          'active', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isStr(data.email, 200)
+        && isStr(data.displayName, 150)
+        && data.role in ['SUPERADMIN', 'PIMPINAN', 'ADMIN_KESISWAAN', 'MUSYRIF', 'USTADZ', 'WALI_KELAS', 'BK', 'WALI_SANTRI', 'SANTRI', 'PENDING']
+        && data.active is bool
+        && isStr(data.createdAt, 60)
+        && isStr(data.updatedAt, 60)
+        && isOptStr(data, 'username', 100)
+        && isOptStr(data, 'phone', 40)
+        && isOptStr(data, 'assignedClass', 60)
+        && isOptStr(data, 'assignedDorm', 60)
+        && isOptStr(data, 'linkedSantriIds', 500)
+        && isOptStr(data, 'photoUrl', 500);
+    }
+
+    function isValidSantri(data) {
+      return data.keys().hasAll([
+          'nis', 'nisn', 'fullName', 'gender', 'kelasName', 'jurusan',
+          'asramaName', 'status', 'totalReward', 'totalViolation',
+          'finalPoints', 'tier', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'nis', 'nisn', 'fullName', 'photoUrl', 'gender', 'birthPlace', 'birthDate',
+          'kelasName', 'jurusan', 'entryYear', 'asramaName', 'blok', 'kamarNumber',
+          'waliName', 'waliWhatsapp', 'waliUid', 'musyrifName', 'musyrifUid',
+          'santriUid', 'halaqahGroup', 'tahfidzProgressJuz', 'status',
+          'totalReward', 'totalViolation', 'finalPoints', 'tier',
+          'createdAt', 'updatedAt'
+        ])
+        && isStr(data.nis, 40)
+        && isStr(data.nisn, 40)
+        && isStr(data.fullName, 160)
+        && data.gender in ['L', 'P']
+        && isStr(data.kelasName, 60)
+        && isStr(data.jurusan, 80)
+        && isStr(data.asramaName, 80)
+        && data.status in ['AKTIF', 'CUTI', 'LULUS', 'PINDAH']
+        && data.totalReward is number
+        && data.totalViolation is number
+        && data.finalPoints is number
+        && data.tier in ['GOLD', 'SILVER', 'GREEN', 'BLUE', 'REGULAR', 'PEMBINAAN']
+        && isStr(data.createdAt, 60)
+        && isStr(data.updatedAt, 60)
+        && isOptStr(data, 'photoUrl', 500)
+        && isOptStr(data, 'birthPlace', 100)
+        && isOptStr(data, 'birthDate', 30)
+        && isOptNum(data, 'entryYear')
+        && isOptStr(data, 'blok', 40)
+        && isOptStr(data, 'kamarNumber', 30)
+        && isOptStr(data, 'waliName', 150)
+        && isOptStr(data, 'waliWhatsapp', 40)
+        && isOptStr(data, 'waliUid', 128)
+        && isOptStr(data, 'musyrifName', 150)
+        && isOptStr(data, 'musyrifUid', 128)
+        && isOptStr(data, 'santriUid', 128)
+        && isOptStr(data, 'halaqahGroup', 80)
+        && isOptNum(data, 'tahfidzProgressJuz');
+    }
+
+    function isValidRewardCategory(data) {
+      return data.keys().hasAll(['group', 'name', 'points', 'active'])
+        && data.keys().hasOnly(['group', 'name', 'points', 'description', 'active'])
+        && data.group in ['IBADAH', 'TAHFIDZ', 'AKHLAK', 'AKADEMIK', 'KEBERSIHAN', 'KEPEMIMPINAN']
+        && isStr(data.name, 160)
+        && data.points is number && data.points >= 0 && data.points <= 500
+        && data.active is bool
+        && isOptStr(data, 'description', 400);
+    }
+
+    function isValidViolationCategory(data) {
+      return data.keys().hasAll(['severity', 'name', 'points', 'requiresSpecialProcedure', 'active'])
+        && data.keys().hasOnly(['severity', 'name', 'points', 'requiresSpecialProcedure', 'description', 'active'])
+        && data.severity in ['RINGAN', 'SEDANG', 'BERAT']
+        && isStr(data.name, 160)
+        && data.points is number && data.points <= 0 && data.points >= -500
+        && data.requiresSpecialProcedure is bool
+        && data.active is bool
+        && isOptStr(data, 'description', 400);
+    }
+
+    function isValidRewardRecord(data) {
+      return data.keys().hasAll([
+          'santriId', 'santriName', 'categoryGroup', 'categoryName', 'points',
+          'eventDate', 'giverUid', 'giverName', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'santriId', 'santriName', 'santriKelas', 'santriAsrama', 'santriUid', 'waliUid',
+          'categoryId', 'categoryGroup', 'categoryName', 'points', 'eventDate',
+          'description', 'evidenceNote', 'giverUid', 'giverName', 'status',
+          'verifierUid', 'verifierName', 'verificationNote', 'createdAt', 'updatedAt'
+        ])
+        && isStr(data.santriId, 128)
+        && isStr(data.santriName, 160)
+        && isStr(data.categoryGroup, 40)
+        && isStr(data.categoryName, 160)
+        && data.points is number && data.points > 0 && data.points <= 500
+        && isStr(data.eventDate, 30)
+        && isStr(data.giverUid, 128)
+        && isStr(data.giverName, 150)
+        && data.status in ['DRAFT', 'PENDING', 'DISETUJUI', 'DITOLAK']
+        && isStr(data.createdAt, 60)
+        && isStr(data.updatedAt, 60)
+        && isOptStr(data, 'santriKelas', 60)
+        && isOptStr(data, 'santriAsrama', 80)
+        && isOptStr(data, 'santriUid', 128)
+        && isOptStr(data, 'waliUid', 128)
+        && isOptStr(data, 'categoryId', 128)
+        && isOptStr(data, 'description', 600)
+        && isOptStr(data, 'evidenceNote', 500)
+        && isOptStr(data, 'verifierUid', 128)
+        && isOptStr(data, 'verifierName', 150)
+        && isOptStr(data, 'verificationNote', 400);
+    }
+
+    function isValidViolationRecord(data) {
+      return data.keys().hasAll([
+          'santriId', 'santriName', 'severity', 'categoryName', 'points',
+          'eventDate', 'location', 'chronology', 'reporterUid', 'reporterName',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'santriId', 'santriName', 'santriKelas', 'santriAsrama', 'santriUid', 'waliUid',
+          'categoryId', 'severity', 'categoryName', 'points', 'eventDate', 'location',
+          'chronology', 'evidenceNote', 'reporterUid', 'reporterName',
+          'requiresSpecialProcedure', 'status', 'decisionNote', 'verifierUid',
+          'verifierName', 'followUpStatus', 'createdAt', 'updatedAt'
+        ])
+        && isStr(data.santriId, 128)
+        && isStr(data.santriName, 160)
+        && data.severity in ['RINGAN', 'SEDANG', 'BERAT']
+        && isStr(data.categoryName, 160)
+        && data.points is number && data.points <= 0 && data.points >= -500
+        && isStr(data.eventDate, 30)
+        && isStr(data.location, 120)
+        && isStr(data.chronology, 1000)
+        && isStr(data.reporterUid, 128)
+        && isStr(data.reporterName, 150)
+        && data.status in ['DRAFT', 'PENDING', 'MENUNGGU_KLARIFIKASI', 'DALAM_VERIFIKASI', 'DISETUJUI', 'DITOLAK', 'DALAM_PEMBINAAN', 'SELESAI']
+        && isStr(data.createdAt, 60)
+        && isStr(data.updatedAt, 60)
+        && isOptStr(data, 'santriKelas', 60)
+        && isOptStr(data, 'santriAsrama', 80)
+        && isOptStr(data, 'santriUid', 128)
+        && isOptStr(data, 'waliUid', 128)
+        && isOptStr(data, 'categoryId', 128)
+        && isOptStr(data, 'evidenceNote', 500)
+        && isOptBool(data, 'requiresSpecialProcedure')
+        && isOptStr(data, 'decisionNote', 500)
+        && isOptStr(data, 'verifierUid', 128)
+        && isOptStr(data, 'verifierName', 150)
+        && isOptStr(data, 'followUpStatus', 120);
+    }
+
+    function isValidPointTransaction(data) {
+      return data.keys().hasAll([
+          'santriId', 'santriName', 'type', 'points', 'balanceBefore',
+          'balanceAfter', 'description', 'createdByUid', 'createdByName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'santriId', 'santriName', 'santriUid', 'waliUid', 'type', 'points',
+          'balanceBefore', 'balanceAfter', 'referenceType', 'referenceId',
+          'description', 'createdByUid', 'createdByName', 'createdAt'
+        ])
+        && isStr(data.santriId, 128)
+        && isStr(data.santriName, 160)
+        && data.type in ['REWARD', 'PELANGGARAN', 'PENYESUAIAN']
+        && data.points is number
+        && data.balanceBefore is number
+        && data.balanceAfter is number
+        && isStr(data.description, 400)
+        && isStr(data.createdByUid, 128)
+        && isStr(data.createdByName, 150)
+        && isStr(data.createdAt, 60)
+        && isOptStr(data, 'santriUid', 128)
+        && isOptStr(data, 'waliUid', 128)
+        && isOptStr(data, 'referenceType', 60)
+        && isOptStr(data, 'referenceId', 128);
+    }
+
+    function isValidClarification(data) {
+      return data.keys().hasAll([
+          'violationId', 'santriId', 'type', 'authorUid', 'authorName',
+          'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'violationId', 'santriId', 'santriName', 'santriUid', 'waliUid',
+          'type', 'authorUid', 'authorName', 'authorRole', 'message',
+          'response', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isStr(data.violationId, 128)
+        && isStr(data.santriId, 128)
+        && data.type in ['KLARIFIKASI', 'BANDING']
+        && isStr(data.authorUid, 128)
+        && isStr(data.authorName, 150)
+        && isStr(data.message, 1000)
+        && data.status in ['MENUNGGU', 'DIPERIKSA', 'DITERIMA', 'DITOLAK']
+        && isStr(data.createdAt, 60)
+        && isStr(data.updatedAt, 60)
+        && isOptStr(data, 'santriName', 160)
+        && isOptStr(data, 'santriUid', 128)
+        && isOptStr(data, 'waliUid', 128)
+        && isOptStr(data, 'authorRole', 40)
+        && isOptStr(data, 'response', 600);
+    }
+
+    function isValidCoachingRecord(data) {
+      return data.keys().hasAll([
+          'santriId', 'santriName', 'stage', 'stageLabel', 'coachingDate',
+          'coachUid', 'coachName', 'behaviorTarget', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'santriId', 'santriName', 'santriUid', 'waliUid', 'violationRef',
+          'stage', 'stageLabel', 'coachingDate', 'coachUid', 'coachName',
+          'method', 'behaviorTarget', 'reflectionJournal', 'evaluationDate',
+          'evaluationResult', 'sharedWithParent', 'requiresPimpinanApproval',
+          'pimpinanApproved', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isStr(data.santriId, 128)
+        && isStr(data.santriName, 160)
+        && data.stage is number && data.stage >= 1 && data.stage <= 8
+        && isStr(data.stageLabel, 120)
+        && isStr(data.coachingDate, 30)
+        && isStr(data.coachUid, 128)
+        && isStr(data.coachName, 150)
+        && isStr(data.behaviorTarget, 500)
+        && data.status in ['AKTIF', 'EVALUASI', 'SELESAI']
+        && isStr(data.createdAt, 60)
+        && isStr(data.updatedAt, 60)
+        && isOptStr(data, 'santriUid', 128)
+        && isOptStr(data, 'waliUid', 128)
+        && isOptStr(data, 'violationRef', 200)
+        && isOptStr(data, 'method', 200)
+        && isOptStr(data, 'reflectionJournal', 1000)
+        && isOptStr(data, 'evaluationDate', 30)
+        && isOptStr(data, 'evaluationResult', 500)
+        && isOptBool(data, 'sharedWithParent')
+        && isOptBool(data, 'requiresPimpinanApproval')
+        && isOptBool(data, 'pimpinanApproved');
+    }
+
+    function isValidCounselingRecord(data) {
+      return data.keys().hasAll([
+          'santriId', 'santriName', 'sessionDate', 'counselorUid', 'counselorName',
+          'topic', 'confidentialNotes', 'behaviorChangeStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'santriId', 'santriName', 'sessionDate', 'counselorUid', 'counselorName',
+          'topic', 'confidentialNotes', 'followUpPlan', 'behaviorChangeStatus',
+          'createdAt', 'updatedAt'
+        ])
+        && isStr(data.santriId, 128)
+        && isStr(data.santriName, 160)
+        && isStr(data.sessionDate, 30)
+        && isStr(data.counselorUid, 128)
+        && isStr(data.counselorName, 150)
+        && isStr(data.topic, 200)
+        && isStr(data.confidentialNotes, 2000)
+        && data.behaviorChangeStatus in ['PROSES', 'MEMBAIK', 'STABIL', 'PERLU_LANJUTAN']
+        && isStr(data.createdAt, 60)
+        && isStr(data.updatedAt, 60)
+        && isOptStr(data, 'followUpPlan', 800);
+    }
+
+    function isValidCounselingAccessLog(data) {
+      return data.keys().hasAll(['recordId', 'actorUid', 'actorName', 'action', 'createdAt'])
+        && data.keys().hasOnly(['recordId', 'actorUid', 'actorName', 'action', 'createdAt'])
+        && isStr(data.recordId, 128)
+        && data.actorUid == request.auth.uid
+        && isStr(data.actorName, 150)
+        && isStr(data.action, 60)
+        && isStr(data.createdAt, 60);
+    }
+
+    function isValidAward(data) {
+      return data.keys().hasAll(['program', 'recipientLabel', 'period', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'program', 'santriId', 'santriName', 'santriUid', 'waliUid',
+          'recipientLabel', 'period', 'teamScore', 'reason', 'status',
+          'certificateNumber', 'nominatedByName', 'approvedByName', 'issuedDate',
+          'createdAt', 'updatedAt'
+        ])
+        && isStr(data.program, 120)
+        && isStr(data.recipientLabel, 160)
+        && isStr(data.period, 60)
+        && data.status in ['NOMINASI', 'DISETUJUI', 'DITERBITKAN']
+        && isStr(data.createdAt, 60)
+        && isStr(data.updatedAt, 60)
+        && isOptStr(data, 'santriId', 128)
+        && isOptStr(data, 'santriName', 160)
+        && isOptStr(data, 'santriUid', 128)
+        && isOptStr(data, 'waliUid', 128)
+        && isOptNum(data, 'teamScore')
+        && isOptStr(data, 'reason', 400)
+        && isOptStr(data, 'certificateNumber', 80)
+        && isOptStr(data, 'nominatedByName', 150)
+        && isOptStr(data, 'approvedByName', 150)
+        && isOptStr(data, 'issuedDate', 30);
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['title', 'message', 'category', 'isRead', 'createdAt'])
+        && data.keys().hasOnly(['targetUid', 'targetRole', 'title', 'message', 'category', 'isRead', 'createdAt'])
+        && isStr(data.title, 160)
+        && isStr(data.message, 500)
+        && isStr(data.category, 40)
+        && data.isRead is bool
+        && isStr(data.createdAt, 60)
+        && isOptStr(data, 'targetUid', 128)
+        && isOptStr(data, 'targetRole', 40);
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorName', 'actorRole', 'action', 'target', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'actorName', 'actorRole', 'action', 'target', 'detail', 'createdAt'])
+        && data.actorUid == request.auth.uid
+        && isStr(data.actorName, 150)
+        && isStr(data.actorRole, 40)
+        && isStr(data.action, 120)
+        && isStr(data.target, 200)
+        && isStr(data.createdAt, 60)
+        && isOptStr(data, 'detail', 500);
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['schoolName', 'activeAcademicYear', 'activeSemester'])
+        && data.keys().hasOnly([
+          'schoolName', 'tagline', 'activeAcademicYear', 'activeSemester',
+          'whatsappEnabled', 'whatsappSenderNote', 'goldThreshold',
+          'silverThreshold', 'greenThreshold', 'blueThreshold',
+          'headmasterName', 'kesiswaanHeadName', 'seeded', 'updatedAt'
+        ])
+        && isStr(data.schoolName, 160)
+        && isStr(data.activeAcademicYear, 40)
+        && isStr(data.activeSemester, 30)
+        && isOptStr(data, 'tagline', 240)
+        && isOptBool(data, 'whatsappEnabled')
+        && isOptStr(data, 'whatsappSenderNote', 200)
+        && isOptNum(data, 'goldThreshold')
+        && isOptNum(data, 'silverThreshold')
+        && isOptNum(data, 'greenThreshold')
+        && isOptNum(data, 'blueThreshold')
+        && isOptStr(data, 'headmasterName', 150)
+        && isOptStr(data, 'kesiswaanHeadName', 150)
+        && isOptBool(data, 'seeded')
+        && isOptStr(data, 'updatedAt', 60);
+    }
+
+    function isValidMasterData(data) {
+      return data.keys().hasAll(['type', 'name', 'active'])
+        && data.keys().hasOnly(['type', 'name', 'code', 'meta', 'active'])
+        && data.type in ['KELAS', 'ASRAMA', 'KAMAR', 'PEGAWAI', 'ACADEMIC_YEAR', 'SEMESTER']
+        && isStr(data.name, 160)
+        && data.active is bool
+        && isOptStr(data, 'code', 60)
+        && isOptStr(data, 'meta', 300);
+    }
+
+    // ---- Collection Rules ----
+
+    // 1. Users (PII isolated to owner, Superadmin, Pimpinan, Admin Kesiswaan)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwnerUid(userId) || isAdminOrPimpinan());
+      allow list: if isAdminOrPimpinan();
+      allow create: if isValidId(userId) && isVerified() && isValidUser(incoming()) && (
+        isSuperAdmin() ||
+        (
+          request.auth.uid == userId &&
+          incoming().uid == userId &&
+          incoming().email == request.auth.token.email &&
+          (
+            (isBootstrapSuperAdmin() && incoming().role == 'SUPERADMIN' && incoming().active == true) ||
+            (incoming().role == 'PENDING' && incoming().active == true)
+          )
+        )
+      );
+      allow update: if isValidId(userId) && isVerified() && isValidUser(incoming()) && (
+        isSuperAdmin() ||
+        (
+          request.auth.uid == userId &&
+          incoming().uid == existing().uid &&
+          incoming().role == existing().role &&
+          incoming().active == existing().active &&
+          incoming().email == existing().email &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'username', 'phone', 'photoUrl', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(userId) && isSuperAdmin() && userId != request.auth.uid;
+    }
+
+    // 2. Santri Master Data
+    match /santri/{santriId} {
+      allow get: if isValidId(santriId) && (
+        isStaff() ||
+        (userActive() && (existing().santriUid == request.auth.uid || existing().waliUid == request.auth.uid))
+      );
+      allow list: if isStaff() || (userActive() && (existing().santriUid == request.auth.uid || existing().waliUid == request.auth.uid));
+      allow create: if isValidId(santriId) && isValidSantri(incoming()) && (isSuperAdmin() || isAdminKesiswaan());
+      allow update: if isValidId(santriId) && isValidSantri(incoming()) && (
+        isSuperAdmin() ||
+        isAdminKesiswaan() ||
+        (isVerifier() && incoming().diff(existing()).affectedKeys().hasOnly(['totalReward', 'totalViolation', 'finalPoints', 'tier', 'updatedAt']))
+      );
+      allow delete: if isValidId(santriId) && isSuperAdmin();
+    }
+
+    // 3. Reward & Violation Categories (Superadmin / Admin Kesiswaan manage; signed-in staff & portals read)
+    match /reward_categories/{catId} {
+      allow get: if isValidId(catId) && isVerified();
+      allow list: if isVerified();
+      allow create, update: if isValidId(catId) && isValidRewardCategory(incoming()) && (isSuperAdmin() || isAdminKesiswaan());
+      allow delete: if isValidId(catId) && isSuperAdmin();
+    }
+
+    match /violation_categories/{catId} {
+      allow get: if isValidId(catId) && isVerified();
+      allow list: if isVerified();
+      allow create, update: if isValidId(catId) && isValidViolationCategory(incoming()) && (isSuperAdmin() || isAdminKesiswaan());
+      allow delete: if isValidId(catId) && isSuperAdmin();
+    }
+
+    // 4. Reward Records
+    match /reward_records/{recordId} {
+      allow get: if isValidId(recordId) && (
+        isStaff() ||
+        (userActive() && (existing().santriUid == request.auth.uid || existing().waliUid == request.auth.uid))
+      );
+      allow list: if isStaff() || (userActive() && (existing().santriUid == request.auth.uid || existing().waliUid == request.auth.uid));
+      allow create: if isValidId(recordId) && isRewardReporter() && isValidRewardRecord(incoming()) && (
+        incoming().giverUid == request.auth.uid &&
+        (incoming().status in ['DRAFT', 'PENDING'] || (isVerifier() && incoming().status == 'DISETUJUI'))
+      );
+      allow update: if isValidId(recordId) && isValidRewardRecord(incoming()) && (
+        (isVerifier() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'verifierUid', 'verifierName', 'verificationNote', 'updatedAt'])) ||
+        (isSuperAdmin() && incoming().giverUid == existing().giverUid) ||
+        (
+          isRewardReporter() &&
+          existing().giverUid == request.auth.uid &&
+          existing().status in ['DRAFT', 'PENDING'] &&
+          incoming().status in ['DRAFT', 'PENDING'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['description', 'evidenceNote', 'status', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(recordId) && isSuperAdmin();
+    }
+
+    // 5. Violation Records (cannot alter official points before verified approval)
+    match /violation_records/{recordId} {
+      allow get: if isValidId(recordId) && (
+        isStaff() ||
+        (userActive() && (existing().santriUid == request.auth.uid || existing().waliUid == request.auth.uid))
+      );
+      allow list: if isStaff() || (userActive() && (existing().santriUid == request.auth.uid || existing().waliUid == request.auth.uid));
+      allow create: if isValidId(recordId) && isViolationReporter() && isValidViolationRecord(incoming()) && (
+        incoming().reporterUid == request.auth.uid &&
+        incoming().status in ['DRAFT', 'PENDING', 'MENUNGGU_KLARIFIKASI']
+      );
+      allow update: if isValidId(recordId) && isValidViolationRecord(incoming()) && (
+        (isVerifier() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'decisionNote', 'verifierUid', 'verifierName', 'followUpStatus', 'updatedAt'])) ||
+        (isSuperAdmin() && incoming().reporterUid == existing().reporterUid) ||
+        (
+          isViolationReporter() &&
+          existing().reporterUid == request.auth.uid &&
+          existing().status in ['DRAFT', 'PENDING'] &&
+          incoming().status in ['DRAFT', 'PENDING', 'MENUNGGU_KLARIFIKASI'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['chronology', 'evidenceNote', 'location', 'status', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(recordId) && isSuperAdmin();
+    }
+
+    // 6. Immutable Point Transactions Ledger
+    match /point_transactions/{txId} {
+      allow get: if isValidId(txId) && (
+        isStaff() ||
+        (userActive() && (existing().santriUid == request.auth.uid || existing().waliUid == request.auth.uid))
+      );
+      allow list: if isStaff() || (userActive() && (existing().santriUid == request.auth.uid || existing().waliUid == request.auth.uid));
+      allow create: if isValidId(txId) && isVerifier() && isValidPointTransaction(incoming()) && incoming().createdByUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // 7. Clarifications & Appeals
+    match /clarifications/{clarId} {
+      allow get: if isValidId(clarId) && (
+        isStaff() ||
+        existing().authorUid == request.auth.uid ||
+        (userActive() && (existing().santriUid == request.auth.uid || existing().waliUid == request.auth.uid))
+      );
+      allow list: if isStaff() || (userActive() && (existing().santriUid == request.auth.uid || existing().waliUid == request.auth.uid)) || (isVerified() && existing().authorUid == request.auth.uid);
+      allow create: if isValidId(clarId) && isVerified() && userActive() && isValidClarification(incoming()) && (
+        incoming().authorUid == request.auth.uid &&
+        incoming().status == 'MENUNGGU'
+      );
+      allow update: if isValidId(clarId) && isValidClarification(incoming()) && (
+        isVerifier() && incoming().diff(existing()).affectedKeys().hasOnly(['response', 'status', 'updatedAt'])
+      );
+      allow delete: if isValidId(clarId) && isSuperAdmin();
+    }
+
+    // 8. Coaching Records (8-stage positive character coaching)
+    match /coaching_records/{coachId} {
+      allow get: if isValidId(coachId) && (
+        isStaff() ||
+        (userActive() && existing().santriUid == request.auth.uid) ||
+        (userActive() && existing().waliUid == request.auth.uid && existing().sharedWithParent == true)
+      );
+      allow list: if isStaff() || (userActive() && existing().santriUid == request.auth.uid) || (userActive() && existing().waliUid == request.auth.uid && existing().sharedWithParent == true);
+      allow create: if isValidId(coachId) && isStaff() && isValidCoachingRecord(incoming()) && incoming().coachUid == request.auth.uid;
+      allow update: if isValidId(coachId) && isValidCoachingRecord(incoming()) && (
+        isAdminOrPimpinan() ||
+        (isStaff() && incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'stageLabel', 'method', 'behaviorTarget', 'evaluationDate', 'evaluationResult', 'sharedWithParent', 'status', 'updatedAt'])) ||
+        (userActive() && existing().santriUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['reflectionJournal', 'updatedAt']))
+      );
+      allow delete: if isValidId(coachId) && isSuperAdmin();
+    }
+
+    // 9. Strictly Confidential BK Counseling Records (ONLY BK & SUPERADMIN)
+    match /counseling_records/{counselId} {
+      allow get: if isValidId(counselId) && isBK();
+      allow list: if isBK();
+      allow create: if isValidId(counselId) && isBK() && isValidCounselingRecord(incoming()) && incoming().counselorUid == request.auth.uid;
+      allow update: if isValidId(counselId) && isBK() && isValidCounselingRecord(incoming()) && incoming().counselorUid == existing().counselorUid;
+      allow delete: if isValidId(counselId) && isSuperAdmin();
+    }
+
+    // 10. Counseling Access Logs (append-only)
+    match /counseling_access_logs/{logId} {
+      allow get: if isValidId(logId) && isBK();
+      allow list: if isBK();
+      allow create: if isValidId(logId) && isBK() && isValidCounselingAccessLog(incoming());
+      allow update, delete: if false;
+    }
+
+    // 11. Achievement Awards & Certificates
+    match /achievement_awards/{awardId} {
+      allow get: if isValidId(awardId) && (
+        isStaff() ||
+        (userActive() && existing().status == 'DITERBITKAN') ||
+        (userActive() && (existing().santriUid == request.auth.uid || existing().waliUid == request.auth.uid))
+      );
+      allow list: if isStaff() || (userActive() && existing().status == 'DITERBITKAN') || (userActive() && (existing().santriUid == request.auth.uid || existing().waliUid == request.auth.uid));
+      allow create: if isValidId(awardId) && isStaff() && isValidAward(incoming()) && (
+        incoming().status == 'NOMINASI' || isVerifier()
+      );
+      allow update: if isValidId(awardId) && isVerifier() && isValidAward(incoming());
+      allow delete: if isValidId(awardId) && isSuperAdmin();
+    }
+
+    // 12. Notifications
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && (
+        isSuperAdmin() ||
+        (isVerified() && existing().targetUid == request.auth.uid) ||
+        (userActive() && existing().targetRole == userRole())
+      );
+      allow list: if isSuperAdmin() || (isVerified() && existing().targetUid == request.auth.uid) || (userActive() && existing().targetRole == userRole());
+      allow create: if isValidId(notifId) && isStaff() && isValidNotification(incoming());
+      allow update: if isValidId(notifId) && isVerified() && isValidNotification(incoming()) && (
+        isSuperAdmin() ||
+        ((existing().targetUid == request.auth.uid || (userActive() && existing().targetRole == userRole())) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isRead']))
+      );
+      allow delete: if isValidId(notifId) && isSuperAdmin();
+    }
+
+    // 13. Immutable Activity Audit Logs
+    match /activity_logs/{logId} {
+      allow get: if isValidId(logId) && isAdminOrPimpinan();
+      allow list: if isAdminOrPimpinan();
+      allow create: if isValidId(logId) && isVerified() && isValidActivityLog(incoming());
+      allow update, delete: if false;
+    }
+
+    // 14. System Settings
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isVerified();
+      allow list: if isVerified();
+      allow create, update: if isValidId(settingId) && isSuperAdmin() && isValidSettings(incoming());
+      allow delete: if false;
+    }
+
+    // 15. Master Data (kelas, asrama, kamar, pegawai, academic_years, semesters)
+    match /master_data/{itemId} {
+      allow get: if isValidId(itemId) && isVerified();
+      allow list: if isVerified();
+      allow create, update: if isValidId(itemId) && isValidMasterData(incoming()) && (isSuperAdmin() || isAdminKesiswaan());
+      allow delete: if isValidId(itemId) && isSuperAdmin();
+    }
+  }
+}

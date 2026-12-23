@@ -1,0 +1,352 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Application user account with assigned RBAC role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "username": { "type": "string", "maxLength": 100 },
+        "displayName": { "type": "string", "maxLength": 150 },
+        "role": {
+          "type": "string",
+          "enum": ["SUPERADMIN", "PIMPINAN", "ADMIN_KESISWAAN", "MUSYRIF", "USTADZ", "WALI_KELAS", "BK", "WALI_SANTRI", "SANTRI", "PENDING"]
+        },
+        "phone": { "type": "string", "maxLength": 40 },
+        "assignedClass": { "type": "string", "maxLength": 60 },
+        "assignedDorm": { "type": "string", "maxLength": 60 },
+        "linkedSantriIds": { "type": "string", "maxLength": 500 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "Santri": {
+      "title": "Santri",
+      "description": "Master student record with accumulated points and character tier.",
+      "type": "object",
+      "properties": {
+        "nis": { "type": "string", "maxLength": 40 },
+        "nisn": { "type": "string", "maxLength": 40 },
+        "fullName": { "type": "string", "maxLength": 160 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "gender": { "type": "string", "enum": ["L", "P"] },
+        "birthPlace": { "type": "string", "maxLength": 100 },
+        "birthDate": { "type": "string", "maxLength": 30 },
+        "kelasName": { "type": "string", "maxLength": 60 },
+        "jurusan": { "type": "string", "maxLength": 80 },
+        "entryYear": { "type": "number" },
+        "asramaName": { "type": "string", "maxLength": 80 },
+        "blok": { "type": "string", "maxLength": 40 },
+        "kamarNumber": { "type": "string", "maxLength": 30 },
+        "waliName": { "type": "string", "maxLength": 150 },
+        "waliWhatsapp": { "type": "string", "maxLength": 40 },
+        "waliUid": { "type": "string", "maxLength": 128 },
+        "musyrifName": { "type": "string", "maxLength": 150 },
+        "musyrifUid": { "type": "string", "maxLength": 128 },
+        "santriUid": { "type": "string", "maxLength": 128 },
+        "halaqahGroup": { "type": "string", "maxLength": 80 },
+        "tahfidzProgressJuz": { "type": "number" },
+        "status": { "type": "string", "enum": ["AKTIF", "CUTI", "LULUS", "PINDAH"] },
+        "totalReward": { "type": "number" },
+        "totalViolation": { "type": "number" },
+        "finalPoints": { "type": "number" },
+        "tier": { "type": "string", "enum": ["GOLD", "SILVER", "GREEN", "BLUE", "REGULAR", "PEMBINAAN"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nis", "nisn", "fullName", "gender", "kelasName", "jurusan", "asramaName", "status", "totalReward", "totalViolation", "finalPoints", "tier", "createdAt", "updatedAt"]
+    },
+    "RewardCategory": {
+      "title": "RewardCategory",
+      "description": "Configurable reward point rubric item.",
+      "type": "object",
+      "properties": {
+        "group": { "type": "string", "enum": ["IBADAH", "TAHFIDZ", "AKHLAK", "AKADEMIK", "KEBERSIHAN", "KEPEMIMPINAN"] },
+        "name": { "type": "string", "maxLength": 160 },
+        "points": { "type": "number" },
+        "description": { "type": "string", "maxLength": 400 },
+        "active": { "type": "boolean" }
+      },
+      "required": ["group", "name", "points", "active"]
+    },
+    "ViolationCategory": {
+      "title": "ViolationCategory",
+      "description": "Configurable violation category rubric item.",
+      "type": "object",
+      "properties": {
+        "severity": { "type": "string", "enum": ["RINGAN", "SEDANG", "BERAT"] },
+        "name": { "type": "string", "maxLength": 160 },
+        "points": { "type": "number" },
+        "requiresSpecialProcedure": { "type": "boolean" },
+        "description": { "type": "string", "maxLength": 400 },
+        "active": { "type": "boolean" }
+      },
+      "required": ["severity", "name", "points", "requiresSpecialProcedure", "active"]
+    },
+    "RewardRecord": {
+      "title": "RewardRecord",
+      "description": "Submitted student reward record awaiting or past verification.",
+      "type": "object",
+      "properties": {
+        "santriId": { "type": "string", "maxLength": 128 },
+        "santriName": { "type": "string", "maxLength": 160 },
+        "santriKelas": { "type": "string", "maxLength": 60 },
+        "santriAsrama": { "type": "string", "maxLength": 80 },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "categoryGroup": { "type": "string", "maxLength": 40 },
+        "categoryName": { "type": "string", "maxLength": 160 },
+        "points": { "type": "number" },
+        "eventDate": { "type": "string", "maxLength": 30 },
+        "description": { "type": "string", "maxLength": 600 },
+        "evidenceNote": { "type": "string", "maxLength": 500 },
+        "giverUid": { "type": "string", "maxLength": 128 },
+        "giverName": { "type": "string", "maxLength": 150 },
+        "status": { "type": "string", "enum": ["DRAFT", "PENDING", "DISETUJUI", "DITOLAK"] },
+        "verifierUid": { "type": "string", "maxLength": 128 },
+        "verifierName": { "type": "string", "maxLength": 150 },
+        "verificationNote": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["santriId", "santriName", "categoryGroup", "categoryName", "points", "eventDate", "giverUid", "giverName", "status", "createdAt", "updatedAt"]
+    },
+    "ViolationRecord": {
+      "title": "ViolationRecord",
+      "description": "Reported student violation with verification and clarification workflow.",
+      "type": "object",
+      "properties": {
+        "santriId": { "type": "string", "maxLength": 128 },
+        "santriName": { "type": "string", "maxLength": 160 },
+        "santriKelas": { "type": "string", "maxLength": 60 },
+        "santriAsrama": { "type": "string", "maxLength": 80 },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "severity": { "type": "string", "enum": ["RINGAN", "SEDANG", "BERAT"] },
+        "categoryName": { "type": "string", "maxLength": 160 },
+        "points": { "type": "number" },
+        "eventDate": { "type": "string", "maxLength": 30 },
+        "location": { "type": "string", "maxLength": 120 },
+        "chronology": { "type": "string", "maxLength": 1000 },
+        "evidenceNote": { "type": "string", "maxLength": 500 },
+        "reporterUid": { "type": "string", "maxLength": 128 },
+        "reporterName": { "type": "string", "maxLength": 150 },
+        "requiresSpecialProcedure": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["DRAFT", "PENDING", "MENUNGGU_KLARIFIKASI", "DALAM_VERIFIKASI", "DISETUJUI", "DITOLAK", "DALAM_PEMBINAAN", "SELESAI"] },
+        "decisionNote": { "type": "string", "maxLength": 500 },
+        "verifierUid": { "type": "string", "maxLength": 128 },
+        "verifierName": { "type": "string", "maxLength": 150 },
+        "followUpStatus": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["santriId", "santriName", "severity", "categoryName", "points", "eventDate", "location", "chronology", "reporterUid", "reporterName", "status", "createdAt", "updatedAt"]
+    },
+    "PointTransaction": {
+      "title": "PointTransaction",
+      "description": "Immutable point ledger entry.",
+      "type": "object",
+      "properties": {
+        "santriId": { "type": "string", "maxLength": 128 },
+        "santriName": { "type": "string", "maxLength": 160 },
+        "type": { "type": "string", "enum": ["REWARD", "PELANGGARAN", "PENYESUAIAN"] },
+        "points": { "type": "number" },
+        "balanceBefore": { "type": "number" },
+        "balanceAfter": { "type": "number" },
+        "referenceType": { "type": "string", "maxLength": 60 },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "description": { "type": "string", "maxLength": 400 },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 150 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["santriId", "santriName", "type", "points", "balanceBefore", "balanceAfter", "description", "createdByUid", "createdByName", "createdAt"]
+    },
+    "Clarification": {
+      "title": "Clarification",
+      "description": "Student or parent clarification and appeal on a violation report.",
+      "type": "object",
+      "properties": {
+        "violationId": { "type": "string", "maxLength": 128 },
+        "santriId": { "type": "string", "maxLength": 128 },
+        "santriName": { "type": "string", "maxLength": 160 },
+        "type": { "type": "string", "enum": ["KLARIFIKASI", "BANDING"] },
+        "authorUid": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 150 },
+        "authorRole": { "type": "string", "maxLength": 40 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "response": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["MENUNGGU", "DIPERIKSA", "DITERIMA", "DITOLAK"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["violationId", "santriId", "type", "authorUid", "authorName", "message", "status", "createdAt", "updatedAt"]
+    },
+    "CoachingRecord": {
+      "title": "CoachingRecord",
+      "description": "Positive 8-stage student character coaching and reflection record.",
+      "type": "object",
+      "properties": {
+        "santriId": { "type": "string", "maxLength": 128 },
+        "santriName": { "type": "string", "maxLength": 160 },
+        "violationRef": { "type": "string", "maxLength": 200 },
+        "stage": { "type": "number" },
+        "stageLabel": { "type": "string", "maxLength": 120 },
+        "coachingDate": { "type": "string", "maxLength": 30 },
+        "coachUid": { "type": "string", "maxLength": 128 },
+        "coachName": { "type": "string", "maxLength": 150 },
+        "method": { "type": "string", "maxLength": 200 },
+        "behaviorTarget": { "type": "string", "maxLength": 500 },
+        "reflectionJournal": { "type": "string", "maxLength": 1000 },
+        "evaluationDate": { "type": "string", "maxLength": 30 },
+        "evaluationResult": { "type": "string", "maxLength": 500 },
+        "sharedWithParent": { "type": "boolean" },
+        "requiresPimpinanApproval": { "type": "boolean" },
+        "pimpinanApproved": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["AKTIF", "EVALUASI", "SELESAI"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["santriId", "santriName", "stage", "stageLabel", "coachingDate", "coachUid", "coachName", "behaviorTarget", "status", "createdAt", "updatedAt"]
+    },
+    "CounselingRecord": {
+      "title": "CounselingRecord",
+      "description": "Strictly confidential BK counseling notes restricted to BK and Superadmin.",
+      "type": "object",
+      "properties": {
+        "santriId": { "type": "string", "maxLength": 128 },
+        "santriName": { "type": "string", "maxLength": 160 },
+        "sessionDate": { "type": "string", "maxLength": 30 },
+        "counselorUid": { "type": "string", "maxLength": 128 },
+        "counselorName": { "type": "string", "maxLength": 150 },
+        "topic": { "type": "string", "maxLength": 200 },
+        "confidentialNotes": { "type": "string", "maxLength": 2000 },
+        "followUpPlan": { "type": "string", "maxLength": 800 },
+        "behaviorChangeStatus": { "type": "string", "enum": ["PROSES", "MEMBAIK", "STABIL", "PERLU_LANJUTAN"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["santriId", "santriName", "sessionDate", "counselorUid", "counselorName", "topic", "confidentialNotes", "behaviorChangeStatus", "createdAt", "updatedAt"]
+    },
+    "CounselingAccessLog": {
+      "title": "CounselingAccessLog",
+      "description": "Audit log for access to confidential counseling records.",
+      "type": "object",
+      "properties": {
+        "recordId": { "type": "string", "maxLength": 128 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 150 },
+        "action": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recordId", "actorUid", "actorName", "action", "createdAt"]
+    },
+    "AchievementAward": {
+      "title": "AchievementAward",
+      "description": "Automated or nominated character award and certificate record.",
+      "type": "object",
+      "properties": {
+        "program": { "type": "string", "maxLength": 120 },
+        "santriId": { "type": "string", "maxLength": 128 },
+        "santriName": { "type": "string", "maxLength": 160 },
+        "recipientLabel": { "type": "string", "maxLength": 160 },
+        "period": { "type": "string", "maxLength": 60 },
+        "teamScore": { "type": "number" },
+        "reason": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["NOMINASI", "DISETUJUI", "DITERBITKAN"] },
+        "certificateNumber": { "type": "string", "maxLength": 80 },
+        "nominatedByName": { "type": "string", "maxLength": 150 },
+        "approvedByName": { "type": "string", "maxLength": 150 },
+        "issuedDate": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["program", "recipientLabel", "period", "status", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification record.",
+      "type": "object",
+      "properties": {
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "targetRole": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "maxLength": 40 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "category", "isRead", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable system audit log.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 150 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "maxLength": 120 },
+        "target": { "type": "string", "maxLength": 200 },
+        "detail": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorName", "actorRole", "action", "target", "createdAt"]
+    },
+    "SystemSettings": {
+      "title": "SystemSettings",
+      "description": "School academic year, semester, and app configuration.",
+      "type": "object",
+      "properties": {
+        "schoolName": { "type": "string", "maxLength": 160 },
+        "tagline": { "type": "string", "maxLength": 240 },
+        "activeAcademicYear": { "type": "string", "maxLength": 40 },
+        "activeSemester": { "type": "string", "maxLength": 30 },
+        "whatsappEnabled": { "type": "boolean" },
+        "whatsappSenderNote": { "type": "string", "maxLength": 200 },
+        "goldThreshold": { "type": "number" },
+        "silverThreshold": { "type": "number" },
+        "greenThreshold": { "type": "number" },
+        "blueThreshold": { "type": "number" },
+        "headmasterName": { "type": "string", "maxLength": 150 },
+        "kesiswaanHeadName": { "type": "string", "maxLength": 150 },
+        "seeded": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolName", "activeAcademicYear", "activeSemester"]
+    },
+    "MasterData": {
+      "title": "MasterData",
+      "description": "Reference tables for kelas, asrama, kamar, pegawai, academic_years, and semesters.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["KELAS", "ASRAMA", "KAMAR", "PEGAWAI", "ACADEMIC_YEAR", "SEMESTER"] },
+        "name": { "type": "string", "maxLength": 160 },
+        "code": { "type": "string", "maxLength": 60 },
+        "meta": { "type": "string", "maxLength": 300 },
+        "active": { "type": "boolean" }
+      },
+      "required": ["type", "name", "active"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "User", "description": "RBAC user profiles" },
+    "/santri/{santriId}": { "schema": "Santri", "description": "Master student data" },
+    "/reward_categories/{catId}": { "schema": "RewardCategory", "description": "Editable reward categories" },
+    "/violation_categories/{catId}": { "schema": "ViolationCategory", "description": "Editable violation categories" },
+    "/reward_records/{recordId}": { "schema": "RewardRecord", "description": "Student reward submissions" },
+    "/violation_records/{recordId}": { "schema": "ViolationRecord", "description": "Student violation reports" },
+    "/point_transactions/{txId}": { "schema": "PointTransaction", "description": "Immutable point ledger" },
+    "/clarifications/{clarId}": { "schema": "Clarification", "description": "Student/parent clarifications and appeals" },
+    "/coaching_records/{coachId}": { "schema": "CoachingRecord", "description": "8-stage character coaching" },
+    "/counseling_records/{counselId}": { "schema": "CounselingRecord", "description": "Confidential BK counseling records" },
+    "/counseling_access_logs/{logId}": { "schema": "CounselingAccessLog", "description": "BK access audit trail" },
+    "/achievement_awards/{awardId}": { "schema": "AchievementAward", "description": "Award nominations and certificates" },
+    "/notifications/{notifId}": { "schema": "Notification", "description": "In-app notifications" },
+    "/activity_logs/{logId}": { "schema": "ActivityLog", "description": "Immutable audit logs" },
+    "/settings/{settingId}": { "schema": "SystemSettings", "description": "Global SCMS configuration" },
+    "/master_data/{itemId}": { "schema": "MasterData", "description": "Classes, dormitories, rooms, staff, years, semesters" }
+  }
+}
